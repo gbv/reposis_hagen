@@ -506,24 +506,6 @@
                     </li>
                   </xsl:otherwise>
                 </xsl:choose>
-                <!-- START hagen adaptions -->
-                <xsl:if test="acl:checkPermission('create-mods')">
-                  <xsl:if test="string-length($copyURL) &gt; 0">
-                    <li class="mir-action-item mir-action-item-copy-object">
-                      <a href="{$copyURL}?copyofid={$id}" class="dropdown-item">
-                        <xsl:value-of select="i18n:translate('object.copyObject')" />
-                      </a>
-                    </li>
-                  </xsl:if>
-                  <xsl:if test="string-length($copyURL) &gt; 0">
-                    <li class="mir-action-item mir-action-item-copy-object-new-version">
-                      <a href="{$copyURL}?oldVersion={$id}" class="dropdown-item">
-                        <xsl:value-of select="i18n:translate('object.newVersion')" />
-                      </a>
-                    </li>
-                  </xsl:if>
-                </xsl:if>
-                <!-- END hagen adaptions -->
                 <xsl:variable name="isAllowedToEditPI">
                   <xsl:for-each select="str:tokenize($MIR.Strategy.EditPIRoles,',')">
                     <xsl:if test="mcrxsl:isCurrentUserInRole(.)">
