@@ -11,12 +11,14 @@
                 xmlns:mods="http://www.loc.gov/mods/v3"
                 xmlns:mcrxsl="xalan://org.mycore.common.xml.MCRXMLFunctions"
                 xmlns:str="http://exslt.org/strings"
+                xmlns:string="xalan://java.lang.String"
                 xmlns:encoder="xalan://java.net.URLEncoder"
                 xmlns:acl="xalan://org.mycore.access.MCRAccessManager"
                 xmlns:imageware="org.mycore.mir.imageware.MIRImageWarePacker"
                 xmlns:pi="xalan://org.mycore.pi.frontend.MCRIdentifierXSLUtils"
                 xmlns:piUtil="xalan://org.mycore.pi.frontend.MCRIdentifierXSLUtils"
-                exclude-result-prefixes="basket xalan xlink mcr i18n mods mcrmods mcrxsl str encoder acl imageware pi"
+                xmlns:iview2="xalan://org.mycore.iview2.services.MCRIView2Tools"
+                exclude-result-prefixes="basket xalan xlink mcr i18n mods mcrmods mcrxsl str encoder acl imageware pi piUtil iview2"
                 xmlns:ex="http://exslt.org/dates-and-times"
                 xmlns:exslt="http://exslt.org/common"
                 extension-element-prefixes="ex exslt"
@@ -25,14 +27,19 @@
 
   <xsl:param name="MIR.registerDOI" select="''" />
   <xsl:param name="MIR.registerURN" select="'true'" />
+  <xsl:param name="MIR.METSEditor.enable" select="'false'" />
   <xsl:param name="template" select="'fixme'" />
 
   <xsl:param name="MCR.Packaging.Packer.ImageWare.FlagType" />
   <xsl:param name="MIR.ImageWare.Enabled" />
   <xsl:param name="MIR.Workflow.Menu" select="'false'" />
+  <xsl:param name="MCR.Module-iview2.SupportedContentTypes"/>
+  <xsl:param name="RequestURL"/>
+  <xsl:param name="MIR.Strategy.EditPIRoles" />
 
   <xsl:include href="workflow-util.xsl" />
   <xsl:include href="mir-mods-utils.xsl" />
+  <xsl:include href="mir-utils.xsl" />
 
   <xsl:param name="isUserAllowedToManageDerivateAccessKeys">
     <xsl:call-template name="isCurrentUserAllowedToManageAccessKeys">
@@ -69,7 +76,6 @@
               <xsl:variable name="deriv" select="@xlink:href" />
               <xsl:variable name="derivlink" select="concat('mcrobject:',$deriv)" />
               <xsl:variable name="derivate" select="document($derivlink)" />
-              <xsl:variable name="contentTypes" select="document('resource:FileContentTypes.xml')/FileContentTypes" />
               <xsl:variable name="fileType" select="document(concat('ifs:/',@xlink:href,'/'))/mcr_directory/children/child/contentType" />
 
               <xsl:variable name="derivid" select="$derivate/mycorederivate/@ID" />
@@ -395,9 +401,11 @@
     <xsl:variable name="adminEditURL">
       <xsl:value-of select="actionmapping:getURLforID('update-admin',$id,true())" xmlns:actionmapping="xalan://org.mycore.wfc.actionmapping.MCRURLRetriever" />
     </xsl:variable>
+    <!-- START hagen adaptions -->
     <xsl:variable name="adminShortEditURL">
       <xsl:value-of select="actionmapping:getURLforID('update-admin-short',$id,true())" xmlns:actionmapping="xalan://org.mycore.wfc.actionmapping.MCRURLRetriever" />
     </xsl:variable>
+    <!-- END hagen adaptions -->
     <xsl:variable name="editURL_allMods">
       <xsl:call-template name="mods.getObjectEditURL">
         <xsl:with-param name="id" select="$id" />
@@ -431,27 +439,28 @@
         </xsl:otherwise>
       </xsl:choose>
       <div class="btn-group w-100">
-        <a href="#" class="btn btn-secondary btn-sm dropdown-toggle" data-toggle="dropdown">
+        <a href="#" class="btn btn-secondary btn-sm dropdown-toggle" data-toggle="dropdown" data-display="static" >
           <i class="fas fa-cog">
             <xsl:value-of select="' '" />
           </i>
           <xsl:value-of select="concat(' ',i18n:translate('mir.actions'))" />
           <span class="caret"></span>
         </a>
+
         <ul class="dropdown-menu dropdown-menu-right">
           <xsl:variable name="type" select="substring-before(substring-after($id,'_'),'_')" />
           <xsl:choose>
             <xsl:when test="not($accessedit) and mcrxsl:isCurrentUserGuestUser()">
-              <li>
-                <a href="{$ServletsBaseURL}MCRLoginServlet?action=login" class="dropdown-item">
+              <li class="mir-action-item">
+                <a href="{concat($ServletsBaseURL, 'MCRLoginServlet', $HttpSession,'?url=', encoder:encode(string($RequestURL)))}" class="dropdown-item">
                   <xsl:value-of select="i18n:translate('mir.actions.noaccess')" />
                 </a>
               </li>
             </xsl:when>
             <xsl:otherwise>
               <xsl:if test="not($accessedit or $accessdelete)">
-                <li>
-                  <a href="{$ServletsBaseURL}MCRLoginServlet?action=login" class="dropdown-item">
+                <li class="mir-action-item">
+                  <a href="{concat($ServletsBaseURL, 'MCRLoginServlet', $HttpSession,'?url=', encoder:encode(string($RequestURL)))}" class="dropdown-item">
                     <xsl:value-of select="i18n:translate('mir.actions.norights')" />
                   </a>
                 </li>
@@ -459,25 +468,27 @@
               <xsl:if test="$accessedit">
                 <xsl:choose>
                   <xsl:when test="string-length($editURL) &gt; 0">
-                    <li>
+                    <li class="mir-action-item mir-action-item-edit-object">
                       <a href="{$editURL}" class="dropdown-item">
                         <xsl:value-of select="i18n:translate('object.editObject')" />
                       </a>
                     </li>
                     <xsl:if test="string-length($adminEditURL) &gt; 0">
-                      <li>
+                      <li class="mir-action-item mir-action-item-edit-object-admin">
                         <a href="{$adminEditURL}&amp;id={$id}" class="dropdown-item">
                           <xsl:value-of select="i18n:translate('mir.admineditor')" />
                         </a>
                       </li>
                     </xsl:if>
+                    <!-- START hagen adaptions -->
                     <xsl:if test="string-length($adminShortEditURL) &gt; 0">
-                      <li>
+                      <li class="mir-action-item mir-action-item-edit-object-admin">
                         <a href="{$adminShortEditURL}&amp;id={$id}"  class="dropdown-item">
                           <xsl:value-of select="i18n:translate('mir.admineditorshort')" />
                         </a>
                       </li>
                     </xsl:if>
+                    <!-- END hagen adaptions -->
                     <xsl:if test="normalize-space($MIR.Workflow.Menu)='true'">
                       <xsl:call-template name="listStatusChangeOptions">
                         <xsl:with-param name="class" select="'dropdown-item'"/>
@@ -490,29 +501,38 @@
                     </li -->
                   </xsl:when>
                   <xsl:otherwise>
-                    <li>
+                    <li class="dropdown-item">
                       <xsl:value-of select="i18n:translate('object.locked')" />
                     </li>
                   </xsl:otherwise>
                 </xsl:choose>
+                <!-- START hagen adaptions -->
                 <xsl:if test="acl:checkPermission('create-mods')">
                   <xsl:if test="string-length($copyURL) &gt; 0">
-                    <li>
+                    <li class="mir-action-item mir-action-item-copy-object">
                       <a href="{$copyURL}?copyofid={$id}" class="dropdown-item">
                         <xsl:value-of select="i18n:translate('object.copyObject')" />
                       </a>
                     </li>
                   </xsl:if>
                   <xsl:if test="string-length($copyURL) &gt; 0">
-                    <li>
+                    <li class="mir-action-item mir-action-item-copy-object-new-version">
                       <a href="{$copyURL}?oldVersion={$id}" class="dropdown-item">
                         <xsl:value-of select="i18n:translate('object.newVersion')" />
                       </a>
                     </li>
                   </xsl:if>
                 </xsl:if>
-                <xsl:if test="$displayAddDerivate='true' and not(piUtil:hasManagedPI($id))">
-                  <li>
+                <!-- END hagen adaptions -->
+                <xsl:variable name="isAllowedToEditPI">
+                  <xsl:for-each select="str:tokenize($MIR.Strategy.EditPIRoles,',')">
+                    <xsl:if test="mcrxsl:isCurrentUserInRole(.)">
+                      <xsl:text>true</xsl:text>
+                    </xsl:if>
+                  </xsl:for-each>
+                </xsl:variable>
+                <xsl:if test="$displayAddDerivate='true' and key('rights', @ID)/@write and acl:checkPermission('create-derivate') and (not(piUtil:hasManagedPI($id)) or contains($isAllowedToEditPI, 'true'))">
+                  <li class="mir-action-item mir-action-item-add-derivate">
                     <a onclick="javascript: $('.drop-to-object-optional').toggle();" class="dropdown-item">
                       <xsl:value-of select="i18n:translate('mir.upload.addDerivate')" />
                     </a>
@@ -521,8 +541,10 @@
                 <!-- Register DOI -->
                 <xsl:variable name="piServiceInformation" select="piUtil:getPIServiceInformation($id)" />
                 <xsl:for-each select="$piServiceInformation">
+                  <xsl:sort select="@type" />
+                  <xsl:sort select="@id" />
                   <xsl:if test="@permission='true'">
-                    <li>
+                    <li class="mir-action-item mir-action-item-register-pi mir-action-item-register-{@type}">
                     <!-- data-type is just used for translation -->
                       <a href="#" data-type="{@type}"
                          data-mycoreID="{$id}"
@@ -545,11 +567,10 @@
                 </xsl:for-each>
                 <!-- Packing with ImageWare Packer -->
                 <xsl:if test="imageware:displayPackerButton($id, 'ImageWare')">
-                  <li>
+                  <li class="mir-action-item mir-action-item-display-packer-button">
                     <a
                       class="dropdown-item"
-                      href="{$ServletsBaseURL}MCRPackerServlet?packer=ImageWare&amp;objectId={/mycoreobject/@ID}&amp;redirect={encoder:encode(concat($WebApplicationBaseURL,'receive/',/mycoreobject/@ID,'?XSL.Status.Message=mir.iwstatus.success&amp;XSL.Status.Style=success'))}"
-                    >
+                      href="{$ServletsBaseURL}MCRPackerServlet?packer=ImageWare&amp;objectId={/mycoreobject/@ID}&amp;redirect={encoder:encode(concat($WebApplicationBaseURL,'receive/',/mycoreobject/@ID,'?XSL.Status.Message=mir.iwstatus.success&amp;XSL.Status.Style=success'))}">
                       <xsl:value-of select="i18n:translate('object.createImagewareZipPackage')" />
                     </a>
                   </li>
@@ -557,23 +578,22 @@
               </xsl:if>
               <xsl:if test="acl:checkPermission('create-mods')">
                 <xsl:if test="string-length($copyURL) &gt; 0">
-                  <li>
+                  <li class="mir-action-item mir-action-item-copy-object">
                     <a href="{$copyURL}?copyofid={$id}" class="dropdown-item">
                       <xsl:value-of select="i18n:translate('object.copyObject')" />
                     </a>
                   </li>
                 </xsl:if>
                 <xsl:if test="string-length($copyURL) &gt; 0">
-                  <li>
+                  <li class="mir-action-item mir-action-item-copy-object-new-version">
                     <a href="{$copyURL}?oldVersion={$id}" class="dropdown-item">
                       <xsl:value-of select="i18n:translate('object.newVersion')" />
                     </a>
                   </li>
                 </xsl:if>
               </xsl:if>
-              <xsl:if
-                test="$CurrentUser=$MCR.Users.Superuser.UserName or $accessdelete">
-                <li>
+              <xsl:if test="$CurrentUser=$MCR.Users.Superuser.UserName or $accessdelete">
+                <li class="mir-action-item mir-action-item-delete-object">
                   <xsl:choose>
                     <xsl:when test="/mycoreobject/structure/children/child">
                       <xsl:attribute name="class">
@@ -592,7 +612,7 @@
                 </li>
               </xsl:if>
               <xsl:if test="string-length($editURL_allMods) &gt; 0">
-                <li>
+                <li class="mir-action-item mir-action-item-edit-xml">
                   <a href="{$editURL_allMods}" class="dropdown-item">
                     <xsl:value-of select="i18n:translate('component.mods.object.editAllModsXML')" />
                   </a>
@@ -614,7 +634,8 @@
                 <xsl:value-of select="$accessedit" />
               </xsl:message -->
               <!-- actionmapping.xml must be available for this functionality -->
-              <xsl:if test="string-length($child-layout) &gt; 0 and $accessedit and mcrxsl:resourceAvailable('actionmappings.xml')">
+
+              <xsl:if test="string-length($child-layout) &gt; 0 and acl:checkPermission('create-mods') and mcrxsl:resourceAvailable('actionmappings.xml')">
 
                 <xsl:variable name="url">
                   <xsl:value-of select="actionmapping:getURLforID('create-child',$id,true())" xmlns:actionmapping="xalan://org.mycore.wfc.actionmapping.MCRURLRetriever" />
@@ -666,11 +687,10 @@
                   </xsl:call-template>
                 </xsl:variable>
                 <xsl:if test="$isUserAllowedToManageModsAccessKeys='true'">
-                  <li>
+                  <li class="mir-action-item mir-action-item-manage-access-key">
                     <a role="menuitem" tabindex="-1"
                        href="{$WebApplicationBaseURL}accesskey/manager.xml?objectId={@ID}"
-                       class="dropdown-item"
-                    >
+                       class="dropdown-item">
                       <xsl:value-of select="i18n:translate('mir.accesskey.manage')" />
                     </a>
                   </li>
@@ -683,7 +703,7 @@
               <xsl:call-template name="isCurrentUserAllowedToSetAccessKey" />
             </xsl:variable>
             <xsl:if test="$isUserAllowedToSetAccessKey='true'">
-              <li>
+              <li class="mir-action-item mir-action-item-activate-access-key">
                 <a role="menuitem" tabindex="-1" href="{$WebApplicationBaseURL}accesskey/set.xed?objId={@ID}&amp;url={encoder:encode(string($RequestURL))}" class="dropdown-item">
                   <xsl:value-of select="i18n:translate('mir.accesskey.setOnUser')" />
                 </a>
@@ -736,13 +756,26 @@
           </a>
           <ul class="dropdown-menu dropdown-menu-right">
             <xsl:if test="key('rights', $deriv)/@write">
-            <li>
-              <a href="{$WebApplicationBaseURL}editor/editor-derivate.xed{$HttpSession}?derivateid={$deriv}" class="option dropdown-item">
-                <xsl:value-of select="i18n:translate('component.mods.metaData.options.updateDerivateName')" />
-              </a>
-            </li>
+              <li>
+                <a href="{$WebApplicationBaseURL}editor/editor-derivate.xed{$HttpSession}?derivateid={$deriv}&amp;cancelUrl={encoder:encode($RequestURL)}" class="option dropdown-item">
+                  <xsl:value-of select="i18n:translate('component.mods.metaData.options.updateDerivateName')" />
+                </a>
+              </li>
+            </xsl:if>
+            <xsl:if test="key('rights', $deriv)/@write and iview2:getSupportedMainFile($deriv) and normalize-space($MIR.METSEditor.enable)='true'">
+              <li>
+                <a href="{$WebApplicationBaseURL}rsc/mets/editor/start/{$deriv}" class="option startmets dropdown-item">
+                  <xsl:value-of select="i18n:translate('component.mods.metaData.options.startmets')" />
+                </a>
+              </li>
             </xsl:if>
             <xsl:if test="key('rights', $deriv)/@read">
+              <li>
+                <!-- Link to toggle to show/hide md5 sum -->
+                <a href="#" class="option dropdown-item toggleMD5Link">
+                  <xsl:value-of select="i18n:translate('component.mods.metaData.options.MD5.show')" />
+                </a>
+              </li>
               <li>
                 <a href="{$ServletsBaseURL}MCRZipServlet/{$deriv}" class="option downloadzip dropdown-item">
                   <xsl:value-of select="i18n:translate('component.mods.metaData.options.zip')" />
@@ -806,25 +839,37 @@
           <xsl:variable name="derivate" select="document(concat('mcrobject:',$derivid))" />
           <xsl:variable name="maindoc" select="$derivate/mycorederivate/derivate/internals/internal/@maindoc" />
           <xsl:variable name="contentType" select="document(concat('ifs:/',$derivid))/mcr_directory/children/child[name=$maindoc]/contentType" />
-          <xsl:variable name="fileType" select="document('webapp:FileContentTypes.xml')/FileContentTypes/type[mime=$contentType]/@ID" />
+
           <xsl:choose>
-            <xsl:when
-                    test="$fileType='msexcel' or $fileType='xlsx' or $fileType='msword97' or $fileType='docx' or $fileType='pptx' or $fileType='msppt' or $fileType='zip'"
-            >
-              <div class="hit_icon" style="background-image: url('{$WebApplicationBaseURL}images/icons/icon_common.png');" />
-              <img class="hit_icon_overlay" src="{$WebApplicationBaseURL}images/svg_icons/download_{$fileType}.svg" />
-            </xsl:when>
-            <xsl:when test="$fileType='mp3'">
-              <div class="hit_icon" style="background-image: url('{$WebApplicationBaseURL}images/icons/icon_common.png');" />
-              <img class="hit_icon_overlay" src="{$WebApplicationBaseURL}images/svg_icons/download_audio.svg" />
-            </xsl:when>
-            <xsl:when test="$fileType='mpg4'">
-              <div class="hit_icon" style="background-image: url('{$WebApplicationBaseURL}images/icons/icon_common.png');" />
-              <img class="hit_icon_overlay" src="{$WebApplicationBaseURL}images/svg_icons/download_video.svg" />
+            <xsl:when test="contains($MCR.Module-iview2.SupportedContentTypes, $contentType) or $contentType ='application/pdf'">
+              <div class="hit_icon">
+                <xsl:choose>
+                  <xsl:when test="not(mcrxsl:isCurrentUserGuestUser())">
+                    <xsl:attribute name="data-iiif-jwt">
+                      <xsl:value-of select="concat($WebApplicationBaseURL, 'api/iiif/image/v2/thumbnail/', $objID,'/full/!300,300/0/default.jpg')"/>
+                    </xsl:attribute>
+                  </xsl:when>
+                  <xsl:otherwise>
+                    <xsl:attribute name="style">
+                      <xsl:variable name="apos">'</xsl:variable>
+                      <xsl:value-of
+                              select="concat('background-image: url(', $apos, $WebApplicationBaseURL, 'api/iiif/image/v2/thumbnail/', $objID, '/full/!300,300/0/default.jpg',$apos,')')"/>
+                    </xsl:attribute>
+                  </xsl:otherwise>
+                </xsl:choose>
+              </div>
             </xsl:when>
             <xsl:otherwise>
-              <div class="hit_icon {$contentType}"
-                   style="background-image:url('{$WebApplicationBaseURL}rsc/thumbnail/{$identifier}/100.jpg')" />
+              <div class="hit_icon"
+                   style="background-image: url('{$WebApplicationBaseURL}images/icons/icon_common.png');"/>
+              <!-- if not, then the content type decides a icon -->
+              <xsl:variable name="iconLink">
+                <xsl:call-template name="iconLink">
+                  <xsl:with-param name="baseURL" select="$WebApplicationBaseURL"/>
+                  <xsl:with-param name="mimeType" select="$contentType"/>
+                </xsl:call-template>
+              </xsl:variable>
+              <img class="hit_icon_overlay" src="{$iconLink}"/>
             </xsl:otherwise>
           </xsl:choose>
         </xsl:when>
@@ -839,43 +884,7 @@
 <!-- hit type -->
       <div class="hit_tnd_container">
         <div class="hit_tnd_content">
-          <div class="hit_type">
-            <span class="badge badge-info">
-              <xsl:value-of select="mcrxsl:getDisplayName('mir_genres',$mods-type)" />
-            </span>
-          </div>
-          <xsl:if test="mods:originInfo[not(@eventType) or @eventType='publication']/mods:dateIssued or mods:relatedItem/mods:originInfo[not(@eventType) or @eventType='publication']/mods:dateIssued">
-            <div class="hit_date">
-              <span class="badge badge-primary">
-                <xsl:variable name="dateIssued">
-                  <xsl:choose>
-                    <xsl:when test="mods:originInfo[not(@eventType) or @eventType='publication']/mods:dateIssued"><xsl:apply-templates mode="mods.datePublished" select="mods:originInfo[not(@eventType) or @eventType='publication']/mods:dateIssued" /></xsl:when>
-                    <xsl:otherwise><xsl:apply-templates mode="mods.datePublished" select="mods:relatedItem/mods:originInfo[not(@eventType) or @eventType='publication']/mods:dateIssued" /></xsl:otherwise>
-                  </xsl:choose>
-                </xsl:variable>
-                <xsl:variable name="format">
-                  <xsl:choose>
-                    <xsl:when test="string-length(normalize-space($dateIssued))=4">
-                      <xsl:value-of select="i18n:translate('metaData.dateYear')" />
-                    </xsl:when>
-                    <xsl:when test="string-length(normalize-space($dateIssued))=7">
-                      <xsl:value-of select="i18n:translate('metaData.dateYearMonth')" />
-                    </xsl:when>
-                    <xsl:when test="string-length(normalize-space($dateIssued))=10">
-                      <xsl:value-of select="i18n:translate('metaData.dateYearMonthDay')" />
-                    </xsl:when>
-                    <xsl:otherwise>
-                      <xsl:value-of select="i18n:translate('metaData.dateTime')" />
-                    </xsl:otherwise>
-                  </xsl:choose>
-                </xsl:variable>
-                <xsl:call-template name="formatISODate">
-                  <xsl:with-param name="date" select="$dateIssued" />
-                  <xsl:with-param name="format" select="$format" />
-                </xsl:call-template>
-              </span>
-            </div>
-          </xsl:if>
+          <xsl:copy-of select="document(concat('xslStyle:badges/mir-badges-entry-point:notnull:solr:q=id%3A', $objID))" />
         </div>
       </div>
 
@@ -910,9 +919,14 @@
 
 <!-- hit abstract -->
       <div class="hit_abstract">
-        <xsl:if test="mods:abstract[not(@altFormat)]">
-          <xsl:value-of select="mcrxsl:shortenText(mods:abstract[not(@altFormat)],300)" />
-        </xsl:if>
+        <xsl:choose>
+          <xsl:when test="mods:abstract[not(@altFormat)][@xml:lang=$CurrentLang]">
+            <xsl:value-of select="mcrxsl:shortenText(mods:abstract[not(@altFormat)][@xml:lang=$CurrentLang],300)"/>
+          </xsl:when>
+          <xsl:otherwise>
+            <xsl:value-of select="mcrxsl:shortenText(mods:abstract[not(@altFormat)],300)"/>
+          </xsl:otherwise>
+        </xsl:choose>
       </div>
 
 <!-- hit publisher -->
@@ -977,7 +991,7 @@
           <xsl:value-of select="concat(i18n:translate('mir.project.grantID'),':')" />
         </td>
         <td class="metavalue">
-          <xsl:value-of select="exslt:node-set($project-details)/token[position() = 5]" />
+          <xsl:value-of select="string:replaceAll(string(exslt:node-set($project-details)/token[position() = 5]),'%2F','/')" />
         </td>
       </tr>
     </xsl:if>
