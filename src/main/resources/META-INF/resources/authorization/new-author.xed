@@ -14,7 +14,7 @@
       lang sein. Nach dem Abspeichern wird Ihnen in einer E-Mail ein Link zur Bestätigung 
       Ihrer E-Mail-Adresse zugesandt, dessen Aktivierung den Registrierungsvorgang 
       abschließt. Mit Ihren Zugangsdaten können Sie sich nun jederzeit auf dem Server 
-      deposit_hagen <a href="/servlets/MCRLoginServlet?url=../content/index.xml"> anmelden </a>.
+      deposit_hagen <a href="../servlets/MCRLoginServlet?url=%2Fcontent%2Findex.xml">anmelden</a>.
     </p>
     
 
